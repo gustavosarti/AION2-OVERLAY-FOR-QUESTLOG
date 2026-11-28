@@ -45,6 +45,8 @@ class State:
         self.my_server = None
         self.party = set()     # player ids in roster
         self.hostile = {}      # entity -> last time damage exchanged with me
+        self.owner = {}        # invocacao -> dono
+        self.last_hit = {}     # alvo -> (atacante, instante, skill)
         self.last_hit_me = {}  # entity -> last time it damaged me
         self.i_hit = {}        # entity -> last time I damaged it
         self.last_killer = None
@@ -105,10 +107,14 @@ class State:
             self.party = {m.get("id") for m in o.get("members", [])}
         elif t == "map":
             self.reset_map()
+        elif t == "spawn" and o.get("owner"):
+            self.owner[o["entity"]] = o["owner"]
         elif t == "removed":
             self.active.discard(o.get("entity"))
         elif t in ("damage", "damage-over-time"):
             a, g = o.get("actor"), o.get("target")
+            a = self.owner.get(a, a)     # dano de invocacao conta para o dono
+            if g is not None and a is not None: self.last_hit[g] = (a, at, o.get("skill"))
             if self.self_ent is None: return
             if g == self.self_ent and a in self.players and not self.players[a].get("self"):
                 self.hostile[a] = at; self.last_hit_me[a] = at; self.pvp_activity(at)
@@ -117,6 +123,10 @@ class State:
         elif t == "death":
             victim, killer = o.get("entity"), o.get("killer")
             if self.self_ent is None: return
+            if killer is None:                       # campo de batalha: o evento vem sem "killer"
+                lh = self.last_hit.get(victim)
+                if lh and at - lh[1] <= 5: killer = lh[0]
+            killer = self.owner.get(killer, killer)
             if victim == self.self_ent:
                 k = killer if killer in self.players else None
                 if k is None and self.last_hit_me:
