@@ -225,7 +225,7 @@ def check_update():
     return tag, url, j.get("html_url")
 
 def apply_update(url, on_done):
-    """Baixa o novo .exe e troca o atual quando o app fechar (via .bat temporario)."""
+    """Baixa o novo .exe e troca o atual depois que o app fechar (via .bat temporario)."""
     import urllib.request, tempfile, subprocess
     exe = sys.executable
     tmp_dir = tempfile.gettempdir()
@@ -237,15 +237,33 @@ def apply_update(url, on_done):
             if not b: break
             f.write(b)
     bat = os.path.join(tmp_dir, "AionPvPOverlay_update.bat")
-    pid = os.getpid()
-    with open(bat, "w", encoding="ascii", errors="ignore") as f:
-        f.write("@echo off\r\n"
-                ":wait\r\n"
-                f'tasklist /FI "PID eq {pid}" | find "{pid}" >nul && (timeout /t 1 /nobreak >nul & goto wait)\r\n'
-                f'move /y "{new}" "{exe}" >nul\r\n'
-                f'start "" "{exe}"\r\n'
-                'del "%~f0"\r\n')
-    subprocess.Popen(["cmd", "/c", bat], creationflags=0x08000000 | 0x00000008)  # sem janela, desanexado
+    pids = [os.getpid()]
+    try:
+        if os.getppid() > 4: pids.append(os.getppid())   # processo "pai" do .exe (PyInstaller)
+    except Exception: pass
+    lines = ["@echo off", "setlocal"]
+    for i, pid in enumerate(pids):
+        lines += [f":w{i}",
+                  f'tasklist /NH /FI "PID eq {pid}" 2>nul | findstr /R /C:" {pid} " >nul',
+                  f"if not errorlevel 1 (ping -n 2 127.0.0.1 >nul & goto w{i})"]
+    lines += ["set n=0", ":mv",
+              f'move /y "{new}" "{exe}" >nul 2>&1',
+              "if not errorlevel 1 goto ok",
+              "set /a n+=1",
+              "if %n% geq 30 goto ok",
+              "ping -n 2 127.0.0.1 >nul",
+              "goto mv",
+              ":ok",
+              f'start "" "{exe}"',
+              'del "%~f0"']
+    with open(bat, "w", encoding="mbcs" if os.name == "nt" else "utf-8", errors="ignore") as f:
+        f.write("\r\n".join(lines) + "\r\n")
+    si = subprocess.STARTUPINFO(); si.dwFlags |= subprocess.STARTF_USESHOWWINDOW; si.wShowWindow = 0
+    flags = 0x00000010 | 0x00000200        # CREATE_NEW_CONSOLE (escondido) | NEW_PROCESS_GROUP
+    try:
+        subprocess.Popen(["cmd", "/c", bat], creationflags=flags | 0x01000000, startupinfo=si, close_fds=True)
+    except Exception:
+        subprocess.Popen(["cmd", "/c", bat], creationflags=flags, startupinfo=si, close_fds=True)
     on_done()
 
 # ---------------- janela ----------------
@@ -662,11 +680,17 @@ class App:
             import webbrowser; webbrowser.open(page or f"https://github.com/{REPO}/releases/latest"); return
         self.update_state = "baixando"; self._last_key = None; self.update_view()
         import threading
+        self._restart = False
         def run():
-            try: apply_update(url, lambda: self.root.after(0, self.quit))
+            try: apply_update(url, lambda: setattr(self, "_restart", True))
             except Exception:
                 self.update_state = "erro"; self._last_key = None
         threading.Thread(target=run, daemon=True).start()
+        def wait_restart():          # fecha pelo thread principal (Tk nao aceita chamadas de outras threads)
+            if getattr(self, "_restart", False): self.quit(); return
+            if self.update_state == "erro": self.update_view(); return
+            self.root.after(200, wait_restart)
+        self.root.after(200, wait_restart)
 
     def quit(self):
         self.cfg["x"], self.cfg["y"] = self.pos; save_cfg(self.cfg); self.root.destroy()
