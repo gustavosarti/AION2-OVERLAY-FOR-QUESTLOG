@@ -241,7 +241,8 @@ def apply_update(url, on_done):
     try:
         if os.getppid() > 4: pids.append(os.getppid())   # processo "pai" do .exe (PyInstaller)
     except Exception: pass
-    lines = ["@echo off", "setlocal"]
+    lines = ["@echo off", "setlocal", "set _MEIPASS2=", "set _PYI_APPLICATION_HOME_DIR=", "set _PYI_ARCHIVE_FILE=",
+             "set _PYI_PARENT_PROCESS_LEVEL=", "set _PYI_SPLASH_IPC=", "set PYINSTALLER_RESET_ENVIRONMENT=1"]
     for i, pid in enumerate(pids):
         lines += [f":w{i}",
                   f'tasklist /NH /FI "PID eq {pid}" 2>nul | findstr /R /C:" {pid} " >nul',
@@ -259,11 +260,15 @@ def apply_update(url, on_done):
     with open(bat, "w", encoding="mbcs" if os.name == "nt" else "utf-8", errors="ignore") as f:
         f.write("\r\n".join(lines) + "\r\n")
     si = subprocess.STARTUPINFO(); si.dwFlags |= subprocess.STARTF_USESHOWWINDOW; si.wShowWindow = 0
+    # O .exe novo nao pode herdar as variaveis do PyInstaller deste processo; senao ele tenta usar
+    # a pasta _MEI temporaria do app antigo (ja apagada) e da "Failed to load Python DLL".
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("_MEI", "_PYI", "PYINSTALLER"))}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
     flags = 0x00000010 | 0x00000200        # CREATE_NEW_CONSOLE (escondido) | NEW_PROCESS_GROUP
     try:
-        subprocess.Popen(["cmd", "/c", bat], creationflags=flags | 0x01000000, startupinfo=si, close_fds=True)
+        subprocess.Popen(["cmd", "/c", bat], creationflags=flags | 0x01000000, startupinfo=si, close_fds=True, env=env)
     except Exception:
-        subprocess.Popen(["cmd", "/c", bat], creationflags=flags, startupinfo=si, close_fds=True)
+        subprocess.Popen(["cmd", "/c", bat], creationflags=flags, startupinfo=si, close_fds=True, env=env)
     on_done()
 
 # ---------------- janela ----------------
