@@ -1,8 +1,9 @@
 name: Build e Release
 
-# Build manual (Actions > Build e Release > Run workflow).
-# A release oficial e publicada a mao com o .exe gerado localmente.
+# Ao enviar uma tag vX.Y.Z, o GitHub gera o .exe e publica a release sozinho.
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -18,6 +19,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Ajustar versao do app pela tag
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          (Get-Content pvp_overlay.py -Raw) -replace 'APP_VERSION = "[^"]*"', "APP_VERSION = `"$v`"" | Set-Content pvp_overlay.py -NoNewline -Encoding utf8
+          Select-String -Path pvp_overlay.py -Pattern 'APP_VERSION ='
+
       - name: Instalar dependencias
         run: python -m pip install --upgrade pyinstaller pillow
 
@@ -28,7 +37,15 @@ jobs:
           --add-data "icons;icons" --add-data "app_icon.png;."
           pvp_overlay.py
 
-      - name: Guardar o .exe como artefato
+      - name: Publicar release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/AionPvPOverlay.exe
+          generate_release_notes: true
+
+      - name: Guardar o .exe (execucao manual)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/upload-artifact@v4
         with:
           name: AionPvPOverlay

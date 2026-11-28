@@ -47,14 +47,10 @@ Ou use `Abrir PvP Overlay.bat`. Para gerar o .exe localmente: `Gerar EXE.bat`.
 
 ## Nova versão
 
-O app verifica o GitHub ao abrir. Se houver uma release mais nova, aparece o botão
-**⬆ vX.Y.Z** no topo: um clique baixa, substitui o `.exe` e reabre o app.
-
-1. Aumente `APP_VERSION` no topo do `pvp_overlay.py` (ex.: `"1.1.1"`).
-2. Gere o `.exe` localmente com `Gerar EXE.bat`.
-3. No GitHub: **Releases → Draft a new release**, crie a tag igual à versão (ex.: `v1.1.1`),
-   anexe `dist\AionPvPOverlay.exe` e publique.
-   A página de download sempre aponta para a última release.
+Rode `Publicar no GitHub.bat` e digite o número da versão (ex.: `1.1.1`). Ele atualiza
+`APP_VERSION`, envia o código e cria a tag `v1.1.1`. O GitHub Actions gera o `.exe` e
+publica a release sozinho; a página de download e o botão **⬆ atualizar** do app passam
+a oferecer a nova versão.
 
 ---
 
