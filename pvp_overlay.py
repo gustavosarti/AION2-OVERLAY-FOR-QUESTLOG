@@ -8,6 +8,9 @@ Arraste a janela com o botao esquerdo. Clique direito = fechar.
 """
 import os, sys, json, glob, time, csv, datetime
 
+APP_VERSION = "1.1.0"
+REPO = "gustavosarti/AION2-OVERLAY-FOR-QUESTLOG"
+
 LOG_DIR = os.path.join(os.environ.get("APPDATA", ""), "Questlog", "aion-2", "combat-logs")
 if getattr(sys, "frozen", False):          # rodando como .exe (PyInstaller)
     APPDIR = os.path.dirname(sys.executable)
@@ -204,6 +207,47 @@ if "--test" in sys.argv:
     for p in en[:MAX_ROWS]: print("  ", line(p, me.get("combatPower")))
     sys.exit(0)
 
+# ---------------- atualizacao automatica ----------------
+def _ver(t):
+    try: return tuple(int(x) for x in str(t).lstrip("vV").split("."))
+    except Exception: return (0,)
+
+def check_update():
+    """Retorna (tag, url_do_exe, pagina) se houver versao mais nova no GitHub, senao None."""
+    import urllib.request
+    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
+                                 headers={"User-Agent": "AionPvPOverlay", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=8) as r:
+        j = json.load(r)
+    tag = j.get("tag_name", "")
+    if _ver(tag) <= _ver(APP_VERSION): return None
+    url = next((a["browser_download_url"] for a in j.get("assets", []) if a.get("name", "").lower().endswith(".exe")), None)
+    return tag, url, j.get("html_url")
+
+def apply_update(url, on_done):
+    """Baixa o novo .exe e troca o atual quando o app fechar (via .bat temporario)."""
+    import urllib.request, tempfile, subprocess
+    exe = sys.executable
+    tmp_dir = tempfile.gettempdir()
+    new = os.path.join(tmp_dir, "AionPvPOverlay_update.exe")
+    req = urllib.request.Request(url, headers={"User-Agent": "AionPvPOverlay"})
+    with urllib.request.urlopen(req, timeout=60) as r, open(new, "wb") as f:
+        while True:
+            b = r.read(1 << 16)
+            if not b: break
+            f.write(b)
+    bat = os.path.join(tmp_dir, "AionPvPOverlay_update.bat")
+    pid = os.getpid()
+    with open(bat, "w", encoding="ascii", errors="ignore") as f:
+        f.write("@echo off\r\n"
+                ":wait\r\n"
+                f'tasklist /FI "PID eq {pid}" | find "{pid}" >nul && (timeout /t 1 /nobreak >nul & goto wait)\r\n'
+                f'move /y "{new}" "{exe}" >nul\r\n'
+                f'start "" "{exe}"\r\n'
+                'del "%~f0"\r\n')
+    subprocess.Popen(["cmd", "/c", bat], creationflags=0x08000000 | 0x00000008)  # sem janela, desanexado
+    on_done()
+
 # ---------------- janela ----------------
 # Renderiza o overlay inteiro como uma imagem RGBA (texto suavizado, sombra, fundo com
 # opacidade propria) e entrega ao Windows com UpdateLayeredWindow (transparencia por pixel).
@@ -340,6 +384,13 @@ class App:
         self.press_fx = None    # (tipo, dado, inicio)
         self._fonts = {}; self._looping = False
         self.t_open = time.time()
+        self.update = None; self.update_state = ""   # "", "baixando", "erro"
+        import threading
+        def _chk():
+            try: self.update = check_update()
+            except Exception: self.update = None
+            self._last_key = None
+        threading.Thread(target=_chk, daemon=True).start()
         for ev, fn in (("<ButtonPress-1>", self.press), ("<B1-Motion>", self.motion_drag),
                        ("<ButtonRelease-1>", self.release), ("<Motion>", self.motion), ("<Leave>", self.leave)):
             r.bind(ev, fn)
@@ -348,8 +399,11 @@ class App:
     # ---------------- recursos ----------------
     def load_icons(self, px):
         icons = {}
-        folder = os.path.join(APPDIR, "icons") if os.path.isdir(os.path.join(APPDIR, "icons")) else os.path.join(HERE, "icons")
+        # prioridade: %APPDATA%\AionPvPOverlay\icons  >  pasta "icons" ao lado do .exe  >  icones embutidos
+        folders = [os.path.join(DATA_DIR, "icons"), os.path.join(APPDIR, "icons"), os.path.join(HERE, "icons")]
         for cls in CLASSES:
+            folder = next((fo for fo in folders if glob.glob(os.path.join(fo, cls + ".*")) or
+                           glob.glob(os.path.join(fo, "render", cls + "_*.png"))), folders[-1])
             cands = glob.glob(os.path.join(folder, "render", cls + "_*.png")) or \
                     [p for p in glob.glob(os.path.join(folder, cls + ".*")) if p.lower().endswith((".png", ".webp", ".jpg", ".jpeg", ".gif"))]
             if not cands: continue
@@ -426,6 +480,14 @@ class App:
             d.ellipse((gx, S(15) - S(3), gx + S(6), S(15) + S(3)), fill=rgb(col) + (255,))
             gx += S(9)
             gx += self.text(img, (gx, S(15)), f"{'-' if val < 0 else '+'}{fmt_k(abs(val))}", f["cap"], col, "lm") + S(8)
+        if self.update:
+            label = {"baixando": "Baixando…", "erro": "Erro ao atualizar"}.get(self.update_state, f"\u2B06 {self.update[0]}")
+            fw = f["cap"].getlength(label) + S(14)
+            ux1 = W - S(16) - 1 * S(24) - S(16); ux0 = ux1 - fw
+            hv = self.hover == "update"
+            d.rounded_rectangle((ux0, S(7), ux1, S(23)), S(8), fill=rgb(ACCENT if hv else BOX) + (255,), outline=rgb(ACCENT) + (255,))
+            self.text(img, ((ux0 + ux1) / 2, S(15)), label, f["cap"], "#17130a" if hv else ACCENT, "mm", shadow=False)
+            hits.append((ux0, S(5), ux1, S(25), "update", None))
         for i, (sym, kind, hc) in enumerate((("\u2715", "close", RED), ("\u2699", "cfg", ACCENT))):
             cx = W - S(16) - i * S(24)
             on = kind == "hist" and self.cfg.get("history_mode")
@@ -528,11 +590,12 @@ class App:
         kind, data = self.hit(e.x, e.y)
         if kind == "close": self.quit()
         elif kind == "cfg": self.toggle_cfg()
+        elif kind == "update": self.do_update()
         elif kind == "hist": self.set_history(not self.cfg.get("history_mode"))
         elif kind == "row" and data: self.show_details(data, e.x_root, e.y_root)
     def motion(self, e):
         kind, _ = self.hit(e.x, e.y)
-        hv = kind if kind in ("close", "cfg", "hist") else None
+        hv = kind if kind in ("close", "cfg", "update") else None
         self.root.config(cursor="hand2" if kind else "")
         if hv != self.hover: self.hover = hv; self._last_key = None; self.update_view()
     def leave(self, e):
@@ -591,6 +654,19 @@ class App:
         t.after(10000, fade_out)
 
     # ---------------- acoes ----------------
+    def do_update(self):
+        if not self.update or self.update_state == "baixando": return
+        tag, url, page = self.update
+        if not getattr(sys, "frozen", False) or not url:
+            import webbrowser; webbrowser.open(page or f"https://github.com/{REPO}/releases/latest"); return
+        self.update_state = "baixando"; self._last_key = None; self.update_view()
+        import threading
+        def run():
+            try: apply_update(url, lambda: self.root.after(0, self.quit))
+            except Exception:
+                self.update_state = "erro"; self._last_key = None
+        threading.Thread(target=run, daemon=True).start()
+
     def quit(self):
         self.cfg["x"], self.cfg["y"] = self.pos; save_cfg(self.cfg); self.root.destroy()
     def set_alpha(self, v):
@@ -657,7 +733,7 @@ class App:
             self.st.start_session(time.time())
         el = int(time.time() - self.st.session_start)
         ap, rk, kin = self.st.gains(AP_ITEM)
-        key = (ap, rk, my_cp, st.kills, st.deaths, st.assists, el, len(en), err, self.hover,
+        key = (bool(self.update), self.update_state, ap, rk, my_cp, st.kills, st.deaths, st.assists, el, len(en), err, self.hover,
                tuple((p.get("id"), p.get("combatPower"), p.get("name")) if p else None for p in players),
                bool(k and not k[2]), self.cfg["alpha"], self.cfg["show_diff"], self.cfg["show_legion"], rows)
         # dispara os efeitos quando algo muda

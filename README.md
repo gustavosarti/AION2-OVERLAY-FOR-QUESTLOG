@@ -29,9 +29,10 @@ travar posição e "Histórico da sessão PvP". Ficam salvas em `%APPDATA%\AionP
 
 ### Ícones das classes
 
-Os ícones incluídos são desenhos próprios. Para usar outros, coloque PNGs na pasta
-`icons` ao lado do programa com os nomes: `gladiator`, `templar`, `assassin`, `ranger`,
-`sorcerer`, `elementalist`, `cleric`, `chanter`.
+Para usar outros ícones, coloque PNGs com os nomes
+`gladiator`, `templar`, `assassin`, `ranger`, `sorcerer`, `elementalist`, `cleric`, `chanter`
+em **`%APPDATA%\AionPvPOverlay\icons`** (vale para qualquer .exe, em qualquer pasta)
+ou numa pasta `icons` ao lado do programa.
 
 ## Rodar pelo código
 
@@ -46,8 +47,14 @@ Ou use `Abrir PvP Overlay.bat`. Para gerar o .exe localmente: `Gerar EXE.bat`.
 
 ## Nova versão
 
-Crie uma tag `vX.Y.Z` e envie (`git tag v1.0.1 && git push origin v1.0.1`).
-O GitHub Actions gera o `.exe` e publica a release automaticamente.
+O app verifica o GitHub ao abrir. Se houver uma release mais nova, aparece o botão
+**⬆ vX.Y.Z** no topo: um clique baixa, substitui o `.exe` e reabre o app.
+
+1. Aumente `APP_VERSION` no topo do `pvp_overlay.py` (ex.: `"1.1.1"`).
+2. Gere o `.exe` localmente com `Gerar EXE.bat`.
+3. No GitHub: **Releases → Draft a new release**, crie a tag igual à versão (ex.: `v1.1.1`),
+   anexe `dist\AionPvPOverlay.exe` e publique.
+   A página de download sempre aponta para a última release.
 
 ---
 

@@ -1,8 +1,8 @@
 name: Build e Release
 
+# Build manual (Actions > Build e Release > Run workflow).
+# A release oficial e publicada a mao com o .exe gerado localmente.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -28,9 +28,8 @@ jobs:
           --add-data "icons;icons" --add-data "app_icon.png;."
           pvp_overlay.py
 
-      - name: Publicar release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+      - name: Guardar o .exe como artefato
+        uses: actions/upload-artifact@v4
         with:
-          files: dist/AionPvPOverlay.exe
-          generate_release_notes: true
+          name: AionPvPOverlay
+          path: dist/AionPvPOverlay.exe
