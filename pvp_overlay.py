@@ -114,7 +114,10 @@ class State:
         elif t in ("damage", "damage-over-time"):
             a, g = o.get("actor"), o.get("target")
             a = self.owner.get(a, a)     # dano de invocacao conta para o dono
-            if g is not None and a is not None: self.last_hit[g] = (a, at, o.get("skill"))
+            if g is not None and a is not None:
+                lst = self.last_hit.setdefault(g, [])
+                lst.append((a, at, o.get("skill")))
+                if len(lst) > 30: del lst[:-30]
             if self.self_ent is None: return
             if g == self.self_ent and a in self.players and not self.players[a].get("self"):
                 self.hostile[a] = at; self.last_hit_me[a] = at; self.pvp_activity(at)
@@ -124,8 +127,12 @@ class State:
             victim, killer = o.get("entity"), o.get("killer")
             if self.self_ent is None: return
             if killer is None:                       # campo de batalha: o evento vem sem "killer"
-                lh = self.last_hit.get(victim)
-                if lh and at - lh[1] <= 5: killer = lh[0]
+                recent = [h for h in self.last_hit.get(victim, []) if at - h[1] <= 5]
+                sk = o.get("skill")
+                same = [h for h in recent if sk is not None and h[2] == sk]   # quem usou a skill do golpe final
+                if same: killer = same[-1][0]
+                elif sk is None and recent: killer = recent[-1][0]
+            self.last_hit.pop(victim, None)
             killer = self.owner.get(killer, killer)
             if victim == self.self_ent:
                 k = killer if killer in self.players else None
