@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AION 2 PvP Overlay</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root { --bg:#0f1118; --card:#171a25; --line:#2a2f42; --fg:#eceef4; --dim:#9aa0b5; --accent:#d6aa50; }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px;
+         background: radial-gradient(circle at 50% 0%, #1b1f2e 0%, var(--bg) 60%);
+         color: var(--fg); font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { width: 100%; max-width: 420px; text-align: center; }
+  img { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 10px 40px rgba(214,170,80,.15); }
+  h1 { font-size: 26px; margin-top: 18px; letter-spacing: .2px; }
+  p.sub { color: var(--dim); margin-top: 6px; }
+  a.btn { display: block; margin-top: 28px; padding: 14px 18px; border-radius: 12px;
+          background: var(--accent); color: #17130a; font-weight: 700; text-decoration: none;
+          transition: transform .15s ease, filter .15s ease; }
+  a.btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+  .ver { margin-top: 10px; font-size: 13px; color: var(--dim); min-height: 20px; }
+  ul { margin-top: 28px; padding: 16px 18px; list-style: none; text-align: left;
+       background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  li { color: var(--dim); font-size: 14px; padding: 3px 0; }
+  li b { color: var(--fg); font-weight: 600; }
+  footer { margin-top: 22px; font-size: 12px; color: var(--dim); }
+  footer a { color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <img src="icon.png" alt="">
+  <h1>AION 2 PvP Overlay</h1>
+  <p class="sub">Kills, mortes e inimigos por perto — usando os dados do Quest Log.</p>
+
+  <a class="btn" href="https://github.com/gustavosarti/AION2-OVERLAY-FOR-QUESTLOG/releases/latest/download/AionPvPOverlay.exe">
+    Baixar para Windows
+  </a>
+  <div class="ver" id="ver">Última versão</div>
+
+  <ul>
+    <li><b>1.</b> Deixe o <b>Quest Log</b> aberto</li>
+    <li><b>2.</b> Jogue em <b>janela sem bordas</b></li>
+    <li><b>3.</b> Abra o <b>AionPvPOverlay.exe</b></li>
+  </ul>
+
+  <footer>
+    <a href="https://github.com/gustavosarti/AION2-OVERLAY-FOR-QUESTLOG">Código no GitHub</a> ·
+    projeto de fã, sem vínculo com NCSOFT ou Quest Log
+  </footer>
+</main>
+<script>
+  fetch("https://api.github.com/repos/gustavosarti/AION2-OVERLAY-FOR-QUESTLOG/releases/latest")
+    .then(r => r.ok ? r.json() : null)
+    .then(j => {
+      if (!j) return;
+      const d = new Date(j.published_at).toLocaleDateString("pt-BR");
+      document.getElementById("ver").textContent = `Versão ${j.tag_name} · ${d}`;
+    }).catch(() => {});
+</script>
+</body>
+</html>
