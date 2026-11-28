@@ -268,8 +268,9 @@ CLASSES = {
     "cleric":       ("#f5d547", "Clérigo"),
     "chanter":      ("#ff9a3c", "Chanter"),
 }
-BORDER, BG, BG2, BOX = "#3a3f58", "#151722", "#1e2130", "#252a3c"
-STATBOX = "#0b0d14"
+# paleta neutra (preto/grafite, como o Quest Log)
+BORDER, BG, BG2, BOX = "#2b2c30", "#0f1012", "#17181b", "#222327"
+STATBOX = "#1a1b1e"
 AP_ITEM = 930100003      # Pontos do Abismo
 PURPLE, GOLD = "#b38cff", "#e8c26a"   # caixas KILLS/DEATHS/ASSISTS (sempre escuras)
 FG, DIM, ACCENT = "#eceef4", "#9aa0b5", "#d6aa50"
